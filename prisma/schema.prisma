@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id               String            @id @default(cuid())
+  name             String
+  createdAt        DateTime          @default(now())
+  businessProfiles BusinessProfile[]
+  contentFormats   ContentFormat[]
+  drafts           ContentDraft[]
+  scheduledPosts   ScheduledPost[]
+}
+
+model BusinessProfile {
+  id               String         @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace      @relation(fields: [workspaceId], references: [id])
+  name             String
+  description      String
+  industry         String
+  targetAudience   String
+  geography        String
+  language         String
+  products         String
+  toneOfVoice      String
+  visualStyle      String
+  callToAction     String
+  restrictedTopics String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  drafts           ContentDraft[]
+}
+
+model ContentFormat {
+  id             String         @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id])
+  name           String
+  description    String
+  hookStyle      String
+  durationRange  String
+  ctaStyle       String
+  platforms      String
+  drafts         ContentDraft[]
+}
+
+model ContentDraft {
+  id                String           @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id])
+  businessProfileId String
+  businessProfile   BusinessProfile  @relation(fields: [businessProfileId], references: [id])
+  contentFormatId   String
+  contentFormat     ContentFormat    @relation(fields: [contentFormatId], references: [id])
+  status            String
+  idea              String
+  script            String
+  shotPlanJson      String
+  visualPrompt      String
+  voiceoverText     String
+  subtitleText      String
+  videoUrl          String
+  thumbnailUrl      String
+  captionsJson      String
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  reviewDecisions   ReviewDecision[]
+  scheduledPosts    ScheduledPost[]
+  publishAttempts   PublishAttempt[]
+  generationJobs    GenerationJob[]
+}
+
+model ReviewDecision {
+  id        String       @id @default(cuid())
+  draftId   String
+  draft     ContentDraft @relation(fields: [draftId], references: [id])
+  decision  String
+  note      String
+  createdAt DateTime     @default(now())
+}
+
+model ScheduledPost {
+  id          String       @id @default(cuid())
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id])
+  draftId     String
+  draft       ContentDraft @relation(fields: [draftId], references: [id])
+  platforms   String
+  scheduledAt DateTime
+  status      String
+  createdAt   DateTime     @default(now())
+}
+
+model PublishAttempt {
+  id             String       @id @default(cuid())
+  draftId         String
+  draft           ContentDraft @relation(fields: [draftId], references: [id])
+  platform        String
+  status          String
+  externalPostId  String
+  errorMessage    String
+  createdAt       DateTime     @default(now())
+}
+
+model GenerationJob {
+  id           String        @id @default(cuid())
+  draftId      String?
+  draft        ContentDraft? @relation(fields: [draftId], references: [id])
+  kind         String
+  status       String
+  errorMessage String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
