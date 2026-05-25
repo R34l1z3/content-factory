@@ -34,4 +34,54 @@ describe("input validation", () => {
 
     expect(result.success).toBe(false);
   });
+
+  it("accepts schedule input with an ISO date", () => {
+    const result = scheduleInputSchema.safeParse({
+      draftId: "draft-1",
+      platforms: ["Instagram"],
+      scheduledAt: "2026-05-24T18:30:00.000Z"
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts schedule input with a datetime-local date", () => {
+    const result = scheduleInputSchema.safeParse({
+      draftId: "draft-1",
+      platforms: ["TikTok"],
+      scheduledAt: "2026-05-24T18:30"
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects schedule input with an invalid date string", () => {
+    const result = scheduleInputSchema.safeParse({
+      draftId: "draft-1",
+      platforms: ["YouTube"],
+      scheduledAt: "not-a-date"
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects schedule input with an unsupported platform", () => {
+    const result = scheduleInputSchema.safeParse({
+      draftId: "draft-1",
+      platforms: ["LinkedIn"],
+      scheduledAt: "2026-05-24T18:30:00.000Z"
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts repeated schedule platforms for the MVP", () => {
+    const result = scheduleInputSchema.safeParse({
+      draftId: "draft-1",
+      platforms: ["Instagram", "Instagram"],
+      scheduledAt: "2026-05-24T18:30:00.000Z"
+    });
+
+    expect(result.success).toBe(true);
+  });
 });

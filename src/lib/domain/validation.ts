@@ -2,6 +2,13 @@ import { z } from "zod";
 import { platforms } from "./types";
 
 const requiredText = z.string().trim().min(2);
+const parseableDateString = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => !Number.isNaN(new Date(value).getTime()), {
+    message: "Invalid date"
+  });
 
 export const businessProfileInputSchema = z.object({
   name: requiredText,
@@ -30,7 +37,7 @@ export const reviewInputSchema = z.object({
 export const scheduleInputSchema = z.object({
   draftId: requiredText,
   platforms: z.array(z.enum(platforms)).min(1),
-  scheduledAt: z.string().trim().min(1)
+  scheduledAt: parseableDateString
 });
 
 export type BusinessProfileInput = z.infer<typeof businessProfileInputSchema>;
