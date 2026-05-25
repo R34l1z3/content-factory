@@ -55,6 +55,19 @@ describe("input validation", () => {
     expect(result.success).toBe(true);
   });
 
+  it.each(["2026-02-31T18:30", "2026-02-31", "1"])(
+    "rejects schedule input with invalid or unsupported date value %s",
+    (scheduledAt) => {
+      const result = scheduleInputSchema.safeParse({
+        draftId: "draft-1",
+        platforms: ["YouTube"],
+        scheduledAt
+      });
+
+      expect(result.success).toBe(false);
+    }
+  );
+
   it("rejects schedule input with an invalid date string", () => {
     const result = scheduleInputSchema.safeParse({
       draftId: "draft-1",

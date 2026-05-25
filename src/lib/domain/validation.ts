@@ -2,11 +2,57 @@ import { z } from "zod";
 import { platforms } from "./types";
 
 const requiredText = z.string().trim().min(2);
+const datetimeLocalPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+const isoUtcPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{3})Z$/;
+
+function isValidDatetimeLocal(value: string) {
+  const match = datetimeLocalPattern.exec(value);
+  if (!match) {
+    return false;
+  }
+
+  const [, year, month, day, hour, minute] = match.map(Number);
+  const date = new Date(year, month - 1, day, hour, minute);
+
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day &&
+    date.getHours() === hour &&
+    date.getMinutes() === minute
+  );
+}
+
+function isValidIsoUtc(value: string) {
+  const match = isoUtcPattern.exec(value);
+  if (!match) {
+    return false;
+  }
+
+  const [, year, month, day, hour, minute, second, millisecond] = match.map(Number);
+  const date = new Date(value);
+
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    date.getUTCHours() === hour &&
+    date.getUTCMinutes() === minute &&
+    date.getUTCSeconds() === second &&
+    date.getUTCMilliseconds() === millisecond
+  );
+}
+
+function isValidScheduleDate(value: string) {
+  return isValidDatetimeLocal(value) || isValidIsoUtc(value);
+}
+
 const parseableDateString = z
   .string()
   .trim()
   .min(1)
-  .refine((value) => !Number.isNaN(new Date(value).getTime()), {
+  .refine(isValidScheduleDate, {
     message: "Invalid date"
   });
 
