@@ -10,5 +10,6 @@ test-results
 !.env.example
 *.db
 *.db-journal
+test.db*
 tsconfig.tsbuildinfo
 .worktrees/

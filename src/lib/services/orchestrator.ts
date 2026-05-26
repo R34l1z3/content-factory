@@ -14,6 +14,10 @@ export class ContentOrchestrator {
       this.repository.getContentFormat(input.contentFormatId)
     ]);
 
+    if (profile.workspaceId !== format.workspaceId) {
+      throw new Error("Business profile and content format must belong to the same workspace");
+    }
+
     const payload = await this.generationProvider.generateDraft({
       businessName: profile.name,
       industry: profile.industry,

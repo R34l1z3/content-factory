@@ -30,4 +30,30 @@ describe("content orchestrator", () => {
     expect(draft.idea).toContain(seed.profile.name);
     expect(JSON.parse(draft.captionsJson)).toHaveLength(3);
   });
+
+  it("rejects a business profile and content format from different workspaces", async () => {
+    const seed = await seedTestWorkspace();
+    const otherWorkspace = await prisma.workspace.create({
+      data: { name: "Other Workspace" }
+    });
+    const otherFormat = await prisma.contentFormat.create({
+      data: {
+        workspaceId: otherWorkspace.id,
+        name: "Launch teaser",
+        description: "Announce a new product",
+        hookStyle: "Start with a bold claim",
+        durationRange: "15-30 seconds",
+        ctaStyle: "Join the waitlist",
+        platforms: "Instagram,TikTok"
+      }
+    });
+    const orchestrator = new ContentOrchestrator(new ContentRepository(), fakeGenerationProvider);
+
+    await expect(
+      orchestrator.generateDraft({
+        businessProfileId: seed.profile.id,
+        contentFormatId: otherFormat.id
+      })
+    ).rejects.toThrow("Business profile and content format must belong to the same workspace");
+  });
 });

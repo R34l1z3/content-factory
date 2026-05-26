@@ -15,6 +15,12 @@ export const draftStatuses = [
 ] as const;
 export type DraftStatus = (typeof draftStatuses)[number];
 
+export const reviewDecisions = ["Approved", "Rejected"] as const;
+export type ReviewDecision = (typeof reviewDecisions)[number];
+
+export const publishAttemptStatuses = ["Published", "Failed", "NeedsAttention"] as const;
+export type PublishAttemptStatus = (typeof publishAttemptStatuses)[number];
+
 export type PlatformCaption = {
   platform: Platform;
   title: string;

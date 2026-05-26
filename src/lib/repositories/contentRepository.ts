@@ -1,5 +1,12 @@
 import { prisma } from "@/lib/db";
-import type { GeneratedDraftPayload, Platform } from "@/lib/domain/types";
+import type {
+  DraftStatus,
+  GeneratedDraftPayload,
+  Platform,
+  PlatformCaption,
+  PublishAttemptStatus,
+  ReviewDecision
+} from "@/lib/domain/types";
 
 export class ContentRepository {
   getBusinessProfile(id: string) {
@@ -54,15 +61,15 @@ export class ContentRepository {
     return prisma.contentDraft.findUniqueOrThrow({ where: { id } });
   }
 
-  updateDraftStatus(id: string, status: string) {
+  updateDraftStatus(id: string, status: DraftStatus) {
     return prisma.contentDraft.update({ where: { id }, data: { status } });
   }
 
-  updateDraftMetadata(id: string, captionsJson: string) {
-    return prisma.contentDraft.update({ where: { id }, data: { captionsJson } });
+  updateDraftMetadata(id: string, captions: PlatformCaption[]) {
+    return prisma.contentDraft.update({ where: { id }, data: { captionsJson: JSON.stringify(captions) } });
   }
 
-  createReviewDecision(input: { draftId: string; decision: string; note: string }) {
+  createReviewDecision(input: { draftId: string; decision: ReviewDecision; note: string }) {
     return prisma.reviewDecision.create({ data: input });
   }
 
@@ -81,7 +88,7 @@ export class ContentRepository {
   createPublishAttempt(input: {
     draftId: string;
     platform: Platform;
-    status: string;
+    status: PublishAttemptStatus;
     externalPostId: string;
     errorMessage: string;
   }) {
