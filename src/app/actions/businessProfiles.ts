@@ -10,6 +10,12 @@ export async function saveBusinessProfile(formData: FormData) {
   const input = businessProfileInputSchema.parse(Object.fromEntries(formData.entries()));
   const id = String(formData.get("id") || "demo-profile");
 
+  await prisma.workspace.upsert({
+    where: { id: workspaceId },
+    update: {},
+    create: { id: workspaceId, name: "Demo Workspace" }
+  });
+
   await prisma.businessProfile.upsert({
     where: { id },
     update: input,

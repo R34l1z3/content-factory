@@ -56,8 +56,11 @@ export async function scheduleDraftAction(formData: FormData) {
 }
 
 export async function publishDraftAction(formData: FormData) {
-  const draftId = String(formData.get("draftId"));
-  await services().scheduling.publishNow(draftId, ["Instagram", "TikTok", "YouTube"]);
+  const input = reviewInputSchema.parse({
+    draftId: formData.get("draftId"),
+    note: ""
+  });
+  await services().scheduling.publishNow(input.draftId, ["Instagram", "TikTok", "YouTube"]);
   revalidatePath("/drafts");
   revalidatePath("/schedule");
 }
