@@ -6,15 +6,14 @@ import { prisma } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [profiles, formats, drafts, scheduledPosts] = await Promise.all([
+  const [profiles, formats, drafts, needsReviewCount, approvedCount, scheduledPosts] = await Promise.all([
     prisma.businessProfile.findMany({ orderBy: { updatedAt: "desc" } }),
     prisma.contentFormat.findMany({ orderBy: { name: "asc" } }),
     prisma.contentDraft.findMany({ orderBy: { updatedAt: "desc" }, take: 5 }),
+    prisma.contentDraft.count({ where: { status: "NeedsReview" } }),
+    prisma.contentDraft.count({ where: { status: "Approved" } }),
     prisma.scheduledPost.count()
   ]);
-
-  const needsReviewCount = drafts.filter((draft) => draft.status === "NeedsReview").length;
-  const approvedCount = drafts.filter((draft) => draft.status === "Approved").length;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">

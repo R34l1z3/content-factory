@@ -1,7 +1,8 @@
 import type { ContentDraft } from "@prisma/client";
 import { Check, Send, X } from "lucide-react";
-import { approveDraftAction, publishDraftAction, rejectDraftAction, scheduleDraftAction } from "@/app/actions/drafts";
+import { approveDraftAction, publishDraftAction, rejectDraftAction } from "@/app/actions/drafts";
 import type { PlatformCaption } from "@/lib/domain/types";
+import { ScheduleDraftForm } from "@/components/ScheduleDraftForm";
 import { StatusPill } from "@/components/StatusPill";
 
 function parseCaptions(value: string): PlatformCaption[] {
@@ -11,12 +12,6 @@ function parseCaptions(value: string): PlatformCaption[] {
   } catch {
     return [];
   }
-}
-
-function nextHourDatetimeLocal() {
-  const date = new Date(Date.now() + 60 * 60 * 1000);
-  const offsetMs = date.getTimezoneOffset() * 60 * 1000;
-  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
 }
 
 export function DraftCard({ draft }: { draft: ContentDraft }) {
@@ -52,17 +47,21 @@ export function DraftCard({ draft }: { draft: ContentDraft }) {
           <section className="grid gap-2">
             <h3 className="text-sm font-semibold text-ink">Captions</h3>
             {captions.length > 0 ? (
-              captions.map((caption) => (
-                <div key={caption.platform} className="rounded-md border border-line bg-paper p-3 text-sm">
-                  <div className="font-semibold text-ink">{caption.platform}</div>
-                  <div className="mt-1">{caption.title}</div>
-                  <div className="mt-1 text-slate-600">{caption.description}</div>
-                  <div className="mt-1 text-slate-500">{caption.hashtags.join(" ")}</div>
-                  <div className="mt-1 text-slate-700">{caption.callToAction}</div>
-                </div>
-              ))
+              <div className="divide-y divide-line text-sm">
+                {captions.map((caption) => (
+                  <div key={caption.platform} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[120px_1fr]">
+                    <div className="font-semibold text-ink">{caption.platform}</div>
+                    <div className="grid gap-1">
+                      <div>{caption.title}</div>
+                      <div className="text-slate-600">{caption.description}</div>
+                      <div className="text-slate-500">{caption.hashtags.join(" ")}</div>
+                      <div className="text-slate-700">{caption.callToAction}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
-              <div className="rounded-md border border-line bg-paper p-3 text-sm text-slate-600">No captions available.</div>
+              <div className="border-t border-line pt-3 text-sm text-slate-600">No captions available.</div>
             )}
           </section>
         </div>
@@ -91,22 +90,7 @@ export function DraftCard({ draft }: { draft: ContentDraft }) {
         ) : null}
 
         {draft.status === "Approved" ? (
-          <form action={scheduleDraftAction} className="flex flex-wrap items-center gap-2">
-            <input type="hidden" name="draftId" value={draft.id} />
-            <input type="hidden" name="platforms" value="Instagram" />
-            <input type="hidden" name="platforms" value="TikTok" />
-            <input type="hidden" name="platforms" value="YouTube" />
-            <input
-              name="scheduledAt"
-              type="datetime-local"
-              defaultValue={nextHourDatetimeLocal()}
-              className="rounded-md border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent"
-              required
-            />
-            <button className="rounded-md bg-ink px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-ink focus:ring-offset-2">
-              Schedule
-            </button>
-          </form>
+          <ScheduleDraftForm draftId={draft.id} />
         ) : null}
 
         {draft.status === "Scheduled" ? (

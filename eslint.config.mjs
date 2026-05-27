@@ -23,7 +23,8 @@ const eslintConfig = [
       "out/**",
       "coverage/**",
       "playwright-report/**",
-      "test-results/**"
+      "test-results/**",
+      "next-env.d.ts"
     ]
   }
 ];
