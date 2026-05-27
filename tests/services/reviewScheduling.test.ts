@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { fakeGenerationProvider } from "@/lib/providers/fakeGeneration";
 import { fakePublishingConnector } from "@/lib/providers/fakePublishing";
+import type { PublishRequest, PublishingConnector } from "@/lib/providers/publishing";
 import { ContentRepository } from "@/lib/repositories/contentRepository";
 import { seedTestWorkspace } from "@/lib/repositories/testFactory";
 import { ContentOrchestrator } from "@/lib/services/orchestrator";
@@ -30,6 +31,13 @@ describe("review and scheduling workflow", () => {
       contentFormatId: seed.format.id
     });
 
+    return { draft, repository };
+  }
+
+  async function approveDraft() {
+    const { draft, repository } = await createDraft();
+    const review = new ReviewService(repository);
+    await review.approve({ draftId: draft.id, note: "Ready to post" });
     return { draft, repository };
   }
 
@@ -91,6 +99,102 @@ describe("review and scheduling workflow", () => {
 
     await expect(prisma.reviewDecision.count({ where: { draftId: draft.id, decision: "Approved" } })).resolves.toBe(1);
     await expect(prisma.contentDraft.findUniqueOrThrow({ where: { id: draft.id } })).resolves.toMatchObject({
+      status: "Published"
+    });
+  });
+
+  it("records a failed attempt and recovers when a requested platform is missing a caption", async () => {
+    const { draft, repository } = await approveDraft();
+    const captions = JSON.parse(draft.captionsJson).filter(
+      (caption: { platform: string }) => caption.platform !== "YouTube"
+    );
+    await repository.updateDraftMetadata(draft.id, captions);
+
+    const publish = vi.fn((request: PublishRequest) => fakePublishingConnector.publish(request));
+    const connector: PublishingConnector = { publish };
+    const scheduling = new SchedulingService(repository, connector);
+
+    const attempts = await scheduling.publishNow(draft.id, ["YouTube"]);
+
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({
+      platform: "YouTube",
+      status: "Failed",
+      externalPostId: "",
+      errorMessage: "Missing caption for YouTube"
+    });
+    await expect(prisma.contentDraft.findUniqueOrThrow({ where: { id: draft.id } })).resolves.toMatchObject({
+      status: "NeedsAttention"
+    });
+    await expect(prisma.publishAttempt.count({ where: { draftId: draft.id, status: "Failed" } })).resolves.toBe(1);
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("records a failed attempt and recovers when a connector throws", async () => {
+    const { draft, repository } = await approveDraft();
+    const scheduling = new SchedulingService(repository, {
+      async publish() {
+        throw new Error("Connector timed out");
+      }
+    });
+
+    const attempts = await scheduling.publishNow(draft.id, ["Instagram"]);
+
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({
+      platform: "Instagram",
+      status: "Failed",
+      externalPostId: "",
+      errorMessage: "Connector timed out"
+    });
+    await expect(prisma.contentDraft.findUniqueOrThrow({ where: { id: draft.id } })).resolves.toMatchObject({
+      status: "NeedsAttention"
+    });
+  });
+
+  it("marks the draft NeedsAttention when connector results are mixed", async () => {
+    const { draft, repository } = await approveDraft();
+    const scheduling = new SchedulingService(repository, {
+      async publish(request) {
+        if (request.platform === "TikTok") {
+          return {
+            platform: request.platform,
+            status: "Failed",
+            externalPostId: "",
+            errorMessage: "Rejected by platform"
+          };
+        }
+
+        return fakePublishingConnector.publish(request);
+      }
+    });
+
+    const attempts = await scheduling.publishNow(draft.id, ["Instagram", "TikTok"]);
+
+    expect(attempts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ platform: "Instagram", status: "Published" }),
+        expect.objectContaining({ platform: "TikTok", status: "Failed", errorMessage: "Rejected by platform" })
+      ])
+    );
+    await expect(prisma.contentDraft.findUniqueOrThrow({ where: { id: draft.id } })).resolves.toMatchObject({
+      status: "NeedsAttention"
+    });
+  });
+
+  it("marks scheduled posts as Published after a successful publish", async () => {
+    const { draft, repository } = await approveDraft();
+    const scheduling = new SchedulingService(repository, fakePublishingConnector);
+
+    await scheduling.schedule({
+      draftId: draft.id,
+      platforms: ["Instagram"],
+      scheduledAt: "2026-06-01T10:00:00.000Z"
+    });
+
+    await scheduling.publishNow(draft.id, ["Instagram"]);
+
+    await expect(prisma.scheduledPost.findFirstOrThrow({ where: { draftId: draft.id } })).resolves.toMatchObject({
       status: "Published"
     });
   });

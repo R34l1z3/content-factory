@@ -85,6 +85,10 @@ export class ContentRepository {
     });
   }
 
+  updateScheduledPostsForDraft(draftId: string, status: "Published" | "NeedsAttention") {
+    return prisma.scheduledPost.updateMany({ where: { draftId }, data: { status } });
+  }
+
   createPublishAttempt(input: {
     draftId: string;
     platform: Platform;

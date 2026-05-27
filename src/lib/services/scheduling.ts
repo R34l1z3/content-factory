@@ -32,35 +32,70 @@ export class SchedulingService {
     const draft = await this.repository.getDraft(draftId);
     assertCanPublish(draft.status as DraftStatus);
 
-    await this.repository.updateDraftStatus(draft.id, "Publishing");
+    const requestedPlatforms = [...platforms];
     const captions = JSON.parse(draft.captionsJson) as PlatformCaption[];
+    const captionsByPlatform = new Map(captions.map((caption) => [caption.platform, caption]));
+    const missingCaptions = requestedPlatforms.filter((platform) => !captionsByPlatform.has(platform));
+
+    if (missingCaptions.length > 0) {
+      const attempts = await Promise.all(
+        missingCaptions.map((platform) =>
+          this.repository.createPublishAttempt({
+            draftId: draft.id,
+            platform,
+            status: "Failed",
+            externalPostId: "",
+            errorMessage: `Missing caption for ${platform}`
+          })
+        )
+      );
+
+      await this.repository.updateDraftStatus(draft.id, "NeedsAttention");
+      await this.repository.updateScheduledPostsForDraft(draft.id, "NeedsAttention");
+      return attempts;
+    }
+
+    await this.repository.updateDraftStatus(draft.id, "Publishing");
 
     const attempts = await Promise.all(
-      platforms.map(async (platform) => {
-        const caption = captions.find((item) => item.platform === platform);
-        if (!caption) throw new Error(`Missing caption for ${platform}`);
+      requestedPlatforms.map(async (platform) => {
+        const caption = captionsByPlatform.get(platform)!;
+        try {
+          const result = await this.publishingConnector.publish({
+            draftId: draft.id,
+            platform,
+            videoUrl: draft.videoUrl,
+            title: caption.title,
+            description: caption.description,
+            hashtags: caption.hashtags
+          });
 
-        const result = await this.publishingConnector.publish({
-          draftId: draft.id,
-          platform,
-          videoUrl: draft.videoUrl,
-          title: caption.title,
-          description: caption.description,
-          hashtags: caption.hashtags
-        });
-
-        return this.repository.createPublishAttempt({
-          draftId: draft.id,
-          platform,
-          status: result.status,
-          externalPostId: result.externalPostId,
-          errorMessage: result.errorMessage
-        });
+          return this.repository.createPublishAttempt({
+            draftId: draft.id,
+            platform,
+            status: result.status,
+            externalPostId: result.externalPostId,
+            errorMessage: result.errorMessage
+          });
+        } catch (error) {
+          return this.repository.createPublishAttempt({
+            draftId: draft.id,
+            platform,
+            status: "Failed",
+            externalPostId: "",
+            errorMessage: getErrorMessage(error)
+          });
+        }
       })
     );
 
     const finalStatus = attempts.every((attempt) => attempt.status === "Published") ? "Published" : "NeedsAttention";
     await this.repository.updateDraftStatus(draft.id, finalStatus);
+    await this.repository.updateScheduledPostsForDraft(draft.id, finalStatus);
     return attempts;
   }
+}
+
+function getErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
 }
