@@ -18,8 +18,10 @@ if (!hasAppDirectory) {
   process.exit(0);
 }
 
-const command = process.platform === "win32" ? "npx.cmd" : "npx";
-const child = spawn(command, ["playwright", "test"], {
+const child = process.platform === "win32" ? spawn("cmd.exe", ["/d", "/s", "/c", "npx playwright test"], {
+  cwd: projectRoot,
+  stdio: "inherit"
+}) : spawn("npx", ["playwright", "test"], {
   cwd: projectRoot,
   stdio: "inherit"
 });
