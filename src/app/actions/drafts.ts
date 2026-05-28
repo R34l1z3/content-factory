@@ -60,7 +60,7 @@ export async function publishDraftAction(formData: FormData) {
     draftId: formData.get("draftId"),
     note: ""
   });
-  await services().scheduling.publishNow(input.draftId, ["Instagram", "TikTok", "YouTube"]);
+  await services().scheduling.publishScheduledNow(input.draftId);
   revalidatePath("/drafts");
   revalidatePath("/schedule");
 }

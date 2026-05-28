@@ -12,16 +12,21 @@ export class SchedulingService {
 
   async schedule(input: ScheduleInput) {
     const draft = await this.repository.getDraft(input.draftId);
+    const scheduledAt = new Date(input.scheduledAt);
 
     if (!canSchedule(draft.status as DraftStatus)) {
       throw new Error("Only approved drafts can be scheduled");
+    }
+
+    if (scheduledAt <= new Date()) {
+      throw new Error("Scheduled date must be in the future");
     }
 
     const scheduled = await this.repository.createScheduledPost({
       workspaceId: draft.workspaceId,
       draftId: draft.id,
       platforms: input.platforms,
-      scheduledAt: new Date(input.scheduledAt)
+      scheduledAt
     });
 
     await this.repository.updateDraftStatus(draft.id, "Scheduled");
@@ -38,6 +43,7 @@ export class SchedulingService {
     const missingCaptions = requestedPlatforms.filter((platform) => !captionsByPlatform.has(platform));
 
     if (missingCaptions.length > 0) {
+      await this.claimDraftForPublishing(draft.id);
       const attempts = await Promise.all(
         missingCaptions.map((platform) =>
           this.repository.createPublishAttempt({
@@ -55,7 +61,7 @@ export class SchedulingService {
       return attempts;
     }
 
-    await this.repository.updateDraftStatus(draft.id, "Publishing");
+    await this.claimDraftForPublishing(draft.id);
 
     const attempts = await Promise.all(
       requestedPlatforms.map(async (platform) => {
@@ -93,6 +99,19 @@ export class SchedulingService {
     await this.repository.updateDraftStatus(draft.id, finalStatus);
     await this.repository.updateScheduledPostsForDraft(draft.id, finalStatus);
     return attempts;
+  }
+
+  async publishScheduledNow(draftId: string) {
+    const scheduledPost = await this.repository.getLatestScheduledPostForDraft(draftId);
+    const platforms = scheduledPost.platforms.split(",").filter(Boolean) as Platform[];
+    return this.publishNow(draftId, platforms);
+  }
+
+  private async claimDraftForPublishing(draftId: string) {
+    const result = await this.repository.transitionDraftStatus(draftId, ["Approved", "Scheduled"], "Publishing");
+    if (result.count !== 1) {
+      throw new Error("Draft is already publishing or published");
+    }
   }
 }
 

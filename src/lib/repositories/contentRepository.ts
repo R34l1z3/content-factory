@@ -65,6 +65,10 @@ export class ContentRepository {
     return prisma.contentDraft.update({ where: { id }, data: { status } });
   }
 
+  transitionDraftStatus(id: string, from: DraftStatus[], to: DraftStatus) {
+    return prisma.contentDraft.updateMany({ where: { id, status: { in: from } }, data: { status: to } });
+  }
+
   updateDraftMetadata(id: string, captions: PlatformCaption[]) {
     return prisma.contentDraft.update({ where: { id }, data: { captionsJson: JSON.stringify(captions) } });
   }
@@ -82,6 +86,13 @@ export class ContentRepository {
         scheduledAt: input.scheduledAt,
         status: "Scheduled"
       }
+    });
+  }
+
+  getLatestScheduledPostForDraft(draftId: string) {
+    return prisma.scheduledPost.findFirstOrThrow({
+      where: { draftId },
+      orderBy: { createdAt: "desc" }
     });
   }
 
