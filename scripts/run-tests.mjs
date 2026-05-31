@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process";
+import { join } from "node:path";
+import { ensureSqliteDatabaseFile } from "./ensure-sqlite-database.mjs";
 
 const TEST_DATABASE_URL = "file:./test.db";
+const PRISMA_DIRECTORY = join(import.meta.dirname, "..", "prisma");
 
 const args = process.argv.slice(2);
 const watchIndex = args.findIndex((arg) => arg === "--watch" || arg === "-w");
@@ -14,6 +17,8 @@ const env = {
   ...process.env,
   DATABASE_URL: TEST_DATABASE_URL
 };
+
+ensureSqliteDatabaseFile(TEST_DATABASE_URL, PRISMA_DIRECTORY);
 
 function quoteArg(arg) {
   if (/^[\w./:@=-]+$/.test(arg)) {

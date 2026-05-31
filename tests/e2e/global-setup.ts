@@ -12,6 +12,7 @@ function run(command: string, args: string[]) {
 }
 
 export default async function globalSetup() {
+  run("node", ["scripts/ensure-sqlite-database.mjs", process.env.DATABASE_URL ?? "file:./e2e.db", "prisma"]);
   run("npx", ["prisma", "migrate", "deploy"]);
   run("npx", ["prisma", "generate"]);
   run("npm", ["run", "db:seed"]);
