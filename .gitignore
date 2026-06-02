@@ -13,3 +13,4 @@ test-results
 test.db*
 tsconfig.tsbuildinfo
 .worktrees/
+.superpowers/
